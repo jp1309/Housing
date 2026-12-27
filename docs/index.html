@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monitor de vivienda DMV</title>
+<style>
+:root{--bg:#f6f6f4;--card:#fff;--ink:#191919;--mut:#666;--grid:#e6e6e3;--s1:#257de0;--s2:#f47230;--s3:#00b894;--neg:#ec4647;--mid:#eeeeec;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101010;--card:#191919;--ink:#efefef;--mut:#9c9c9c;--grid:#2e2e2e;--s1:#338ced;--s2:#e76624;--s3:#00a888;--neg:#eb6263;--mid:#2a2a2a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101010;--card:#191919;--ink:#efefef;--mut:#9c9c9c;--grid:#2e2e2e;--s1:#338ced;--s2:#e76624;--s3:#00a888;--neg:#eb6263;--mid:#2a2a2a;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+main{max-width:1180px;margin:auto;padding:24px 16px}h1{margin:0;font-size:26px}h2{font-size:16px;margin:0 0 2px}
+p{color:var(--mut);margin:2px 0 10px}a{color:var(--s1)}
+.card{background:var(--card);border-radius:10px;padding:16px;margin-top:14px;min-width:0}
+.filters{display:flex;gap:14px;flex-wrap:wrap;margin-top:14px}label{color:var(--mut);font-size:12px;display:grid;gap:3px}
+select{font:inherit;padding:6px 8px;border-radius:6px;border:1px solid var(--grid);background:var(--card);color:var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.kpis .card{padding:12px}
+.kpis b{display:block;font-size:24px}.kpis small{color:var(--mut);display:block}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:14px}@media(max-width:520px){.two{grid-template-columns:1fr}}
+svg{display:block;width:100%;height:auto;overflow:visible}svg text{fill:var(--mut);font-size:11px}svg text.v{fill:var(--ink)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;text-align:right;border-bottom:1px solid var(--grid);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:600}
+.legend span{margin-right:14px;color:var(--mut)}.legend i{display:inline-block;width:14px;height:3px;margin-right:5px;vertical-align:middle}
+#tip{position:fixed;pointer-events:none;background:var(--card);border:1px solid var(--grid);border-radius:6px;padding:6px 9px;font-size:12px;display:none;z-index:9;box-shadow:0 2px 10px #0003}
+</style></head><body><main>
+<h1>Monitor de vivienda DMV</h1><p id="sub"></p>
+<div class="filters">
+<label>Zona<select id="geo"></select></label><label>Comparar con<select id="cmp"></select></label>
+<label>Indicador<select id="met"></select></label><label>Mes<select id="mon"></select></label>
+</div>
+<div class="kpis" id="kpis"></div>
+<section class="card"><h2 id="tTrend"></h2><p>Serie mensual desde 2019.</p><div class="legend" id="leg"></div><div id="trend"></div></section>
+<div class="two">
+<section class="card"><h2 id="tRank"></h2><p id="sRank"></p><div id="rank"></div></section>
+<section class="card"><h2>Inventario frente a precio</h2><p>Variación interanual por jurisdicción. Arriba a la derecha suben ambos.</p><div id="scat"></div></section>
+</div>
+<section class="card"><h2 id="tHeat"></h2><p>Variación interanual, últimos 24 meses. Azul sube, rojo baja.</p><div class="scroll"><div id="heat" style="min-width:720px"></div></div></section>
+<div class="two" id="extra"></div>
+<section class="card"><h2>Tabla por jurisdicción</h2><p id="sTab"></p><div class="scroll"><table id="tab"></table></div>
+<p><a href="dmv_vivienda.xlsx" download>Descargar Excel con fórmulas</a></p></section>
+<section class="card"><h2>Fuentes y notas</h2>
+<p>Listados: <a href="https://www.realtor.com/research/data/">Realtor.com Economic Research</a>, datos mensuales por área metro y condado. Son precios de lista y actividad de anuncios, no precios de venta cerrados.</p>
+<p>Área metro: CBSA 47900 según el archivo de Realtor.com. Las 14 jurisdicciones son una definición elegida para este tablero y no suman el área metro.</p>
+<p>* Dato marcado por Realtor.com (quality_flag = 1) o con menos de 50 listados activos: leer con cautela.</p>
+<p id="miss"></p></section>
+</main><div id="tip"></div>
+<script src="data.js"></script><script src="app.js"></script></body></html>
