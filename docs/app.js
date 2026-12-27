@@ -52,7 +52,7 @@ function scatter(i,sel){
 function heat(k,i){
   const idx=[...Array(24)].map((_,j)=>i-23+j).filter(j=>j>=12),u=isPct(k)?" pp":"%";
   const all=names.flatMap(g=>idx.map(j=>chg(g,k,j,12))).filter(v=>v!=null).map(Math.abs).sort((a,b)=>a-b);
-  const cap=all[Math.floor(all.length*.95)]||1,W=1100,L=170,cw=(W-L)/idx.length,rh=22;let b="";
+  const cap=all[Math.floor(all.length*.95)]||1,W=1100,L=170,cw=(W-L-12)/idx.length,rh=22;let b="";
   names.forEach((g,r)=>{b+=`<text x="${L-8}" y="${r*rh+15}" text-anchor="end">${g}</text>`;
     idx.forEach((j,c)=>{const v=chg(g,k,j,12),p=v==null?0:Math.min(Math.abs(v)/cap,1)*100;
       b+=`<rect x="${L+c*cw+1}" y="${r*rh+1}" width="${cw-2}" height="${rh-2}" rx="2" fill="${v==null?"transparent":`color-mix(in oklab, var(--${v<0?"neg":"s1"}) ${p}%, var(--mid))`}"${tip(g+", "+mlab(M[j])+": "+sg(v,u)+(weak(g,j)?" *":""))}/>`})});
@@ -74,13 +74,17 @@ function render(){
   extra(g,i)}
 
 function extra(g,i){
-  const box=$("extra"),miss=[];box.innerHTML="";const end=M[i];
-  if(D.mortgage){box.insertAdjacentHTML("beforeend",`<section class="card"><h2>Tasa hipotecaria fija a 30 años</h2><p>Freddie Mac PMMS vía FRED, semanal (%).</p><div id="rate"></div></section>`);
-    const n=D.mortgage.date.filter(d=>d.slice(0,7)<=end).length;lines("rate",D.mortgage.date.slice(0,n),[{n:"30 años",v:D.mortgage.rate.slice(0,n),c:"var(--s1)"}],"num",240)}
-  else miss.push("tasa hipotecaria (Freddie Mac vía FRED)");
-  if(D.zhvi){const s=D.zhvi.geo[g],n=D.zhvi.month.filter(m=>m<=end).length;box.insertAdjacentHTML("beforeend",`<section class="card"><h2>Valor típico de la vivienda</h2><p>${s?g+". Índice ZHVI de Zillow.":"Zillow no se muestra para el área metro: elija una jurisdicción."}</p><div id="zh"></div></section>`);
-    if(s)lines("zh",D.zhvi.month.slice(0,n),[{n:g,v:s.slice(0,n),c:"var(--s1)"}],"usd",240)}
+  const box=$("extra"),miss=[],draw=[],end=M[i];box.innerHTML="";
+  const card=(t,p,id)=>box.insertAdjacentHTML("beforeend",`<section class="card"><h2>${t}</h2><p>${p}</p><div id="${id}"></div></section>`);
+  if(D.mortgage){const n=D.mortgage.date.filter(d=>d.slice(0,7)<=end).length;
+    card("Tasa hipotecaria fija a 30 años",`Freddie Mac PMMS, semanal (%). Último dato de la vista: ${D.mortgage.rate[n-1].toFixed(2)}% (${D.mortgage.date[n-1]}).`,"rate");
+    draw.push(()=>lines("rate",D.mortgage.date.slice(0,n),[{n:"30 años",v:D.mortgage.rate.slice(0,n),c:"var(--s1)"}],"num",240))}
+  else miss.push("tasa hipotecaria (Freddie Mac)");
+  if(D.zhvi){const z=[g,$("cmp").value,"Washington DC"].find(x=>D.zhvi.geo[x]),s=D.zhvi.geo[z],j=D.zhvi.month.indexOf(end),n=j+1;
+    card("Valor típico de la vivienda",`${z}. Índice ZHVI de Zillow, variación interanual: ${j>=12?sg((s[j]/s[j-12]-1)*100):"s.d."}.`,"zh");
+    draw.push(()=>lines("zh",D.zhvi.month.slice(0,n),[{n:z,v:s.slice(0,n),c:"var(--s1)"}],"usd",240))}
   else miss.push("valor típico de vivienda (Zillow ZHVI)");
+  draw.forEach(f=>f());
   $("miss").textContent=(D.omitted.length?"Sin datos en el último mes, por eso no aparecen: "+D.omitted.join("; ")+". ":"")+(miss.length?"Todavía no incluido en esta actualización: "+miss.join("; ")+".":"")}
 
 const opt=(v,t)=>`<option value="${v}">${t}</option>`;

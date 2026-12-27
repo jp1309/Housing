@@ -5,7 +5,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 
 RDC = "https://econdata.s3-us-west-2.amazonaws.com/Reports/Core/RDC_Inventory_Core_Metrics_{}_History.csv"
-FRED = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=MORTGAGE30US"
+PMMS = "https://www.freddiemac.com/pmms/docs/PMMS_history.csv"
 ZHVI = ("https://files.zillowstatic.com/research/public_csvs/zhvi/"
         "County_zhvi_uc_sfrcondo_tier_0.33_0.67_sm_sa_month.csv")
 START = 201901
@@ -47,15 +47,15 @@ def optional(name, fn):
         return None
 
 def mortgage():
-    d = pd.read_csv(fetch(FRED))
-    d.columns = ["date", "rate"]
-    d["rate"] = pd.to_numeric(d["rate"], errors="coerce")
-    d = d.dropna()[lambda x: x["date"] >= "2019-01-01"]
-    return {"date": d["date"].tolist(), "rate": d["rate"].round(2).tolist()}
+    d = pd.read_csv(fetch(PMMS), usecols=["date", "pmms30"])
+    d["date"] = pd.to_datetime(d["date"], format="%m/%d/%Y")
+    d["rate"] = pd.to_numeric(d["pmms30"], errors="coerce")
+    d = d.dropna().query("date >= '2019-01-01'")
+    return {"date": d["date"].dt.strftime("%Y-%m-%d").tolist(), "rate": d["rate"].round(2).tolist()}
 
 def zhvi():
     d = pd.read_csv(fetch(ZHVI))
-    d["fips"] = d["StateCodeFIPS"] * 1000 + d["MunicipalCodeFIPS"]
+    d = d.assign(fips=d["StateCodeFIPS"] * 1000 + d["MunicipalCodeFIPS"])
     cols = [c for c in d.columns if c[:2] == "20" and c >= "2019-01"]
     d = d[d["fips"].isin(COUNTIES)].set_index("fips")
     return {"month": [c[:7] for c in cols],
@@ -111,6 +111,25 @@ def build_excel(data, path):
     for r in raw.iter_rows(min_row=2):
         for k, c in zip(keys, r[2:]):
             c.number_format = {"usd": "$#,##0", "int": "#,##0", "days": "0", "pct": "0.0%"}[METRICS[k][2]]
+    if data["mortgage"]:
+        ws = wb.create_sheet("Tasas")
+        ws.append(["Semana", "Tasa 30 años (%)", "Cambio semanal (pp)", "Cambio frente a 52 semanas (pp)"])
+        for i, (d, r) in enumerate(zip(data["mortgage"]["date"], data["mortgage"]["rate"]), 2):
+            ws.append([d, r, f"=B{i}-B{i-1}" if i > 2 else None, f"=B{i}-B{i-52}" if i > 53 else None])
+            ws.cell(i, 3).number_format = ws.cell(i, 4).number_format = "+0.00;-0.00;0.00"
+        for c, w in zip("ABCD", (12, 18, 22, 32)):
+            ws.column_dimensions[c].width = w
+        ws.freeze_panes = "B2"
+    if data["zhvi"]:
+        ws = wb.create_sheet("Zillow ZHVI")
+        z = data["zhvi"]
+        ws.append(["Zona", "Mes actual", "Valor actual", "Mes año anterior", "Valor año anterior", "Var. interanual"])
+        for i, (name, v) in enumerate(z["geo"].items(), 2):
+            ws.append([name, z["month"][-1], v[-1], z["month"][-13], v[-13], f'=IFERROR(C{i}/E{i}-1,"")'])
+            ws.cell(i, 3).number_format = ws.cell(i, 5).number_format = "$#,##0"
+            ws.cell(i, 6).number_format = "+0.0%;-0.0%"
+        for c, w in zip("ABCDEF", (28, 12, 16, 18, 20, 16)):
+            ws.column_dimensions[c].width = w
     wb.save(path)
 
 def main():
@@ -133,7 +152,7 @@ def main():
             omitted.append(name)
     data = {"omitted": omitted, "months": [f"{x // 100}-{x % 100:02d}" for x in months], "geo": geo,
             "metrics": {k: {"label": v[1], "fmt": v[2]} for k, v in METRICS.items()},
-            "mortgage": optional("tasa hipotecaria (FRED)", mortgage),
+            "mortgage": optional("tasa hipotecaria (Freddie Mac)", mortgage),
             "zhvi": optional("valor de vivienda (Zillow)", zhvi)}
     with open("docs/data.js", "w") as f:
         f.write("window.DMV=" + json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + ";\n")
