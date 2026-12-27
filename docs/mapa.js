@@ -36,18 +36,19 @@ const inView=z=>!$("cty").value||D.zips[z].county===$("cty").value;
 function render(){
   const k=$("met").value,mode=$("mode").value,i=+$("mon").value,met=D.metrics[k];
   const vals=zips.filter(inView).map(z=>val(z,k,mode,i)).filter(v=>v!=null).sort((a,b)=>a-b),q=p=>vals[Math.round((vals.length-1)*p)];
-  const lo=q(.05)??0,hi=q(.95)??1,cap=Math.max(Math.abs(lo),Math.abs(hi))||1;
-  const cuts=[.2,.4,.6,.8].map(q),mix=n=>`color-mix(in oklab, var(--hi) ${n*25}%, var(--lo))`;
-  const color=v=>{if(v==null)return"var(--mid)";if(mode!=="level")return`color-mix(in oklab, var(--${v<0?"neg":"s1"}) ${Math.min(Math.abs(v)/cap,1)*100}%, var(--mid))`;
-    return mix(Math.min(4,cuts.filter(c=>v>c).length))};
-  for(const z of zips){const e=els[z],v=val(z,k,mode,i);e.style.fill=color(v);e.style.opacity=!inView(z)?.12:weak(z,i)?.45:1;e.classList.toggle("sel",z===sel)}
+  const lo=q(.05)??0,hi=q(.95)??1,firm=zips.filter(z=>inView(z)&&!weak(z,i)).map(z=>val(z,k,mode,i)).filter(v=>v!=null).map(Math.abs).sort((a,b)=>a-b),
+    cap=firm[Math.round((firm.length-1)*.95)]||Math.max(Math.abs(lo),Math.abs(hi))||1;
+  const LEVEL=["#fde725","#5ec962","#21918c","#3b528b","#440154"],DIV=["#b2182b","#ef8a62","#fddbc7","#e4e4e4","#c6dcef","#67a9cf","#2166ac"];
+  const cuts=mode==="level"?[.2,.4,.6,.8].map(q):[-.6,-.3,-.08,.08,.3,.6].map(t=>t*cap),pal=mode==="level"?LEVEL:DIV;
+  const color=v=>v==null?"var(--nodata)":pal[cuts.filter(c=>v>c).length];
+  for(const z of zips){const e=els[z],v=val(z,k,mode,i);e.style.fill=color(v);e.style.opacity=inView(z)?1:.12;e.classList.toggle("weak",weak(z,i));e.classList.toggle("sel",z===sel)}
   if(sel)map.appendChild(els[sel]);
   const how={level:"nivel",yoy:"cambio en 1 año",mom:"cambio en 1 mes",y5:"cambio en 5 años"}[mode];
   $("tMap").textContent=met.label+": "+how+", "+mlab(M[i]);
   $("sub").textContent=zips.length+" códigos postales de Washington DC, Maryland y Virginia. Datos hasta "+mlab(M.at(-1))+".";
-  $("bar").style.background=mode==="level"?`linear-gradient(90deg,${[0,1,2,3,4].map(n=>`${mix(n)} ${n*20}% ${n*20+20}%`).join(",")})`:"linear-gradient(90deg,var(--neg),var(--mid),var(--s1))";
-  const end=v=>mode==="level"?fmt(v,met.fmt):sg(v,unit(k));
-  $("ends").innerHTML=!vals.length?"<span>Sin datos para esta combinación.</span>":mode==="level"?[vals[0],...cuts,vals.at(-1)].map(v=>`<span>${end(v)}</span>`).join(""):`<span>≤ ${end(-cap)}</span><span>0</span><span>≥ ${end(cap)}</span>`;
+  const end=v=>mode==="level"?(met.fmt==="usd"&&v>=1e4?"$"+Math.round(v/1000)+"k":fmt(v,met.fmt)):sg(v,unit(k));
+  const tx=!vals.length?[]:pal.map((c,n)=>n===0?"hasta "+end(cuts[0]):n===pal.length-1?"más de "+end(cuts[n-1]):end(cuts[n-1])+" a "+end(cuts[n]));
+  $("leyenda").innerHTML=!vals.length?"<span>Sin datos para esta combinación.</span>":tx.map((t,n)=>`<span><i style="background:${pal[n]}"></i>${t}</span>`).join("")+`<span><i style="background:var(--nodata)"></i>sin dato</span>`;
   table(k,mode,i);detail();barrios()}
 function table(k,mode,i){
   const f=D.metrics[k].fmt,q=$("q").value.trim().toLowerCase();
