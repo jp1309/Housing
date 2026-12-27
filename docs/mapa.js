@@ -42,10 +42,10 @@ map.addEventListener("pointerleave",()=>$("tip").style.display="none");
 /* Cortes fijos por variable */
 const P5=["#fde725","#5ec962","#21918c","#3b528b","#440154"],P6=["#fde725","#7ad151","#22a884","#2a6f97","#5b2a86","#c1121f"];
 const D6=["#b2182b","#ef8a62","#fddbc7","#ffd23f","#67a9cf","#2166ac"],D7=["#b2182b","#ef8a62","#fddbc7","#e4e4e4","#c6dcef","#67a9cf","#2166ac"];
-const PRICE=[409400,550000,750000,832750/.8,1249125/.8];
+const PRICE=[500000,750000,1000000,1500000,2000000];
 const MINE="cortes redondos fijados para este tablero; no son un estándar oficial.";
 const LEVELS={
- price:[PRICE,P6,"$409k es la mediana nacional de venta (NAR, nov 2026); $550k, la mediana de lista del área metro; $1.04M y $1.56M, los precios que con 20% de entrada agotan el límite conforme 2026 (FHFA: $832,750 base y $1,249,125 en zonas caras). $750k es un corte intermedio propio."],
+ price:[PRICE,P6,"tramos de precio definidos por el usuario del tablero."],
  ppsf:[[200,300,400,550],P5,MINE],active:[[20,50,100,200],P5,"menos de 20 es muestra pequeña; el resto, "+MINE],
  new:[[10,25,50,100],P5,MINE],pending:[[10,25,50,100],P5,MINE],
  dom:[[30,45,60,90],P5,"tramos de 30, 45, 60 y 90 días; "+MINE],cut:[[.10,.15,.20,.25],P5,MINE],
@@ -75,7 +75,7 @@ function render(){
   const how={level:"nivel",yoy:"cambio en 1 año",mom:"cambio en 1 mes",y5:"cambio en 5 años"}[mode];
   $("tMap").textContent=met.label+": "+how+", "+mlab(M[i]);
   $("sub").textContent=zips.length+" códigos postales de Washington DC, Maryland y Virginia. Datos hasta "+mlab(M.at(-1))+".";
-  const end=v=>mode==="level"?(met.fmt==="usd"&&v>=1e4?(v>=1e6?"$"+(v/1e6).toFixed(2)+"M":"$"+Math.round(v/1000)+"k"):met.fmt==="usd"?"$"+v:met.fmt==="pct"?Math.round(v*100)+"%":v.toLocaleString("en-US")):(v>0?"+":"")+(+v.toFixed(1))+unit(k);
+  const end=v=>mode==="level"?(met.fmt==="usd"&&v>=1e4?(v>=1e6?"$"+(+(v/1e6).toFixed(2))+"M":"$"+Math.round(v/1000)+"k"):met.fmt==="usd"?"$"+v:met.fmt==="pct"?Math.round(v*100)+"%":v.toLocaleString("en-US")):(v>0?"+":"")+(+v.toFixed(1))+unit(k);
   const tx=pal.map((c,n)=>n===0?"hasta "+end(cuts[0]):n===pal.length-1?"más de "+end(cuts[n-1]):end(cuts[n-1])+" a "+end(cuts[n]));
   $("leyenda").innerHTML=!vals.length?"<span>Sin datos para esta combinación.</span>":tx.map((t,n)=>`<span><i style="background:${pal[n]}"></i>${t}</span>`).join("")+`<span><i style="background:var(--nodata)"></i>sin dato</span>`;
   $("criterio").textContent="Criterio: "+note;
