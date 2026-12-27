@@ -13,7 +13,7 @@ METRO = "47900"
 # FIPS -> nombre corto. Editar aquí para cambiar la definición de DMV.
 COUNTIES = {
     11001: "Washington DC", 24031: "Montgomery, MD", 24033: "Prince George's, MD",
- 24017: "Charles, MD", 51013: "Arlington, VA",
+ 51013: "Arlington, VA",
     51510: "Alexandria, VA", 51059: "Fairfax County, VA", 51600: "Fairfax City, VA",
     51610: "Falls Church, VA", 51107: "Loudoun, VA", 51153: "Prince William, VA",
     51683: "Manassas, VA", 51685: "Manassas Park, VA",

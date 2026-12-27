@@ -39,18 +39,30 @@ function hover(e){const t=$("tip"),z=e.target.dataset?.z;if(!z||e.pointerType!==
   t.style.left=Math.min(e.clientX+12,innerWidth-t.offsetWidth-8)+"px";t.style.top=e.clientY+14+"px"}
 map.addEventListener("pointerleave",()=>$("tip").style.display="none");
 
+const DEF={
+ price:"Precio pedido que deja la mitad de los anuncios activos por encima y la mitad por debajo. No es el precio al que se cierra la venta.",
+ zhvi:"Estimación de Zillow del valor de una vivienda típica de la zona (tramo central del mercado, percentiles 33 a 67), esté o no en venta. Suavizada y desestacionalizada.",
+ ppsf:"Precio de lista dividido para la superficie (mediana). Permite comparar viviendas de distinto tamaño. 1 pie² equivale a 0,093 m².",
+ active:"Viviendas anunciadas en venta y disponibles durante el mes, sin contar las que ya tienen oferta aceptada. Es el stock o inventario.",
+ new:"Anuncios que entraron al mercado durante el mes. Mide la oferta nueva.",
+ pending:"Anuncios con oferta aceptada que todavía no cierran la venta. Es una señal adelantada de la demanda.",
+ dom:"Mediana de días que los anuncios llevan publicados. Más días indica un mercado más lento.",
+ cut:"Porcentaje de anuncios activos cuyo vendedor bajó el precio pedido. Sube cuando los vendedores pierden poder de negociación.",
+ sqft:"Superficie mediana de las viviendas anunciadas, en pies cuadrados. Ayuda a saber si un cambio de precio se debe a que se anuncian casas de otro tamaño.",
+ ratio:"Listados activos divididos para las ventas pendientes. Más alto significa más oferta disponible por cada venta en curso."};
+
 /* Cortes fijos por variable */
 const P5=["#fde725","#5ec962","#21918c","#3b528b","#440154"],P6=["#fde725","#7ad151","#22a884","#2a6f97","#5b2a86","#c1121f"];
 const D6=["#b2182b","#ef8a62","#fddbc7","#ffd23f","#67a9cf","#2166ac"],D7=["#b2182b","#ef8a62","#fddbc7","#e4e4e4","#c6dcef","#67a9cf","#2166ac"];
 const PRICE=[500000,750000,1000000,1500000,2000000];
 const MINE="cortes redondos fijados para este tablero; no son un estándar oficial.";
 const LEVELS={
- price:[PRICE,P6,"tramos de precio definidos por el usuario del tablero."],
+ price:[PRICE,P6,""],
  ppsf:[[200,300,400,550],P5,MINE],active:[[20,50,100,200],P5,"menos de 20 es muestra pequeña; el resto, "+MINE],
  new:[[10,25,50,100],P5,MINE],pending:[[10,25,50,100],P5,MINE],
  dom:[[30,45,60,90],P5,"tramos de 30, 45, 60 y 90 días; "+MINE],cut:[[.10,.15,.20,.25],P5,MINE],
  sqft:[[1000,1500,2200,3000],P5,"de apartamento pequeño a casa grande; "+MINE],
- ratio:[[1,2,3,5],P5,"más activos por venta pendiente indica un mercado más holgado. No equivale a meses de inventario, que requiere ventas cerradas; "+MINE]};
+ ratio:[[1,2,3,5],P5,"no equivale a meses de inventario, que requiere ventas cerradas; "+MINE]};
 LEVELS.zhvi=LEVELS.price;
 function scheme(k,mode,i){
   if(mode==="level"){const[c,p,n]=LEVELS[k];return{cuts:c,pal:p,note:n}}
@@ -78,7 +90,7 @@ function render(){
   const end=v=>mode==="level"?(met.fmt==="usd"&&v>=1e4?(v>=1e6?"$"+(+(v/1e6).toFixed(2))+"M":"$"+Math.round(v/1000)+"k"):met.fmt==="usd"?"$"+v:met.fmt==="pct"?Math.round(v*100)+"%":v.toLocaleString("en-US")):(v>0?"+":"")+(+v.toFixed(1))+unit(k);
   const tx=pal.map((c,n)=>n===0?"hasta "+end(cuts[0]):n===pal.length-1?"más de "+end(cuts[n-1]):end(cuts[n-1])+" a "+end(cuts[n]));
   $("leyenda").innerHTML=!vals.length?"<span>Sin datos para esta combinación.</span>":tx.map((t,n)=>`<span><i style="background:${pal[n]}"></i>${t}</span>`).join("")+`<span><i style="background:var(--nodata)"></i>sin dato</span>`;
-  $("criterio").textContent="Criterio: "+note;
+  $("criterio").innerHTML=`<b>Qué significa:</b> ${DEF[k]}`+(note?`<br><b>Cortes:</b> ${note}`:"");
   table(k,mode,i);detail();barrios()}
 function table(k,mode,i){
   const f=D.metrics[k].fmt,q=$("q").value.trim().toLowerCase();
@@ -107,6 +119,7 @@ const opt=(v,t)=>`<option value="${v}">${t}</option>`;
 $("met").innerHTML=Object.entries(D.metrics).map(([k,m])=>opt(k,m.label)).join("");
 $("mon").innerHTML=M.map((m,i)=>opt(i,mlab(m))).reverse().join("");
 $("cty").innerHTML=opt("","Todas")+[...new Set(zips.map(z=>D.zips[z].county))].sort().map(c=>opt(c,c)).join("");
+$("glosario").innerHTML=Object.entries(D.metrics).map(([k,m])=>`<dt>${m.label}</dt><dd>${DEF[k]}</dd>`).join("");
 $("cty").addEventListener("change",()=>{fit(zips.filter(inView));render()});
 for(const id of ["met","mode","mon"])$(id).addEventListener("change",render);
 $("q").addEventListener("input",()=>{const q=$("q").value.trim();if(D.zips[q]){sel=q;fit([q]);zoom(4)}render()});

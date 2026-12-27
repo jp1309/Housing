@@ -10,7 +10,7 @@ button{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid var(--gr
 input{font:inherit;padding:6px 8px;border-radius:6px;border:1px solid var(--grid);background:var(--card);color:var(--ink);width:150px}
 .leyenda{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0;font-size:12px}.leyenda i{display:inline-block;width:18px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:1px solid var(--grid)}
 :root{--nodata:#9a9a9a}
-#det table td{padding:4px 6px}#det td:first-child,#det th:first-child{white-space:normal}th[data-k]{cursor:pointer}tbody tr{cursor:pointer}
+dt{font-weight:600;margin-top:8px}dd{margin:0;color:var(--mut)}#det table td{padding:4px 6px}#det td:first-child,#det th:first-child{white-space:normal}th[data-k]{cursor:pointer}tbody tr{cursor:pointer}
 </style></head><body><main>
 <p><a href="index.html">← Resumen del mercado</a></p>
 <h1>Mapa DMV por código postal</h1><p id="sub"></p>
@@ -29,6 +29,7 @@ input{font:inherit;padding:6px 8px;border-radius:6px;border:1px solid var(--grid
 </div>
 <section class="card"><h2>Ranking de códigos postales</h2><p id="sTab"></p><div class="scroll" style="max-height:420px;overflow:auto"><table id="tab"></table></div></section>
 <section class="card"><h2>Barrios con nombre</h2><p id="sNb"></p><div class="scroll" style="max-height:460px;overflow:auto"><table id="nb"></table></div></section>
+<section class="card"><h2>Glosario de variables</h2><dl id="glosario"></dl></section>
 <section class="card"><h2>Fuentes y notas</h2>
 <p>Listados por ZIP: <a href="https://www.realtor.com/research/data/">Realtor.com Economic Research</a> (precios de lista, no de cierre). Valor típico por ZIP y barrio: <a href="https://www.zillow.com/research/data/">Zillow Home Value Index</a>.</p>
 <p>Límites: áreas censales de código postal (ZCTA) de 2010, vía <a href="https://github.com/OpenDataDE/State-zip-code-GeoJSON">OpenDataDE</a>. Son aproximaciones a los ZIP actuales, simplificadas para la web. Los límites de condado vienen de la <a href="https://github.com/uscensusbureau/citysdk">Oficina del Censo</a> (1:500k, 2020) y pueden no calzar exactamente con los de ZIP. Inflación: CPI-U sin ajuste estacional (FRED, CPIAUCNS).</p>
