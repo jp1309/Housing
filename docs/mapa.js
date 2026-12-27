@@ -76,7 +76,13 @@ function scheme(k,mode,i){
   if(k==="sqft")return{cuts:[-10,-5,-2,2,5,10],pal:D7,note:"hasta ±2% se considera estable. "+MINE};
   return{cuts:[-30,-15,-5,5,15,30],pal:D7,note:"hasta ±5% se considera estable; más de 30% es un cambio fuerte. "+MINE}}
 
-const inView=z=>!$("cty").value||D.zips[z].county===$("cty").value;
+const GROUPS={hisp:"Hispanos o latinos",white:"Blancos no hispanos",black:"Negros no hispanos",asian:"Asiáticos no hispanos"};
+const share=(z,g)=>{const r=D.zips[z].race;return r?r[g]/r.total*100:null};
+const passes=z=>{const g=$("grp").value;return!g||(share(z,g)??-1)>=+$("min").value};
+const inView=z=>(!$("cty").value||D.zips[z].county===$("cty").value)&&passes(z);
+function composition(z){const r=D.zips[z].race;if(!r)return"<p>Sin datos del Censo para este código postal.</p>";
+  const rows=Object.entries(GROUPS).map(([g,n])=>[n,share(z,g)]);rows.push(["Otros o varias razas",100-rows.reduce((a,x)=>a+x[1],0)]);
+  return`<h2 style="margin-top:12px">Composición</h2><p>Censo, ACS ${D.acs}. Población: ${r.total.toLocaleString("en-US")}.</p><table>${rows.map(([n,v])=>`<tr><td>${n}</td><td>${v.toFixed(1)}%</td><td style="width:40%"><i style="display:block;height:8px;border-radius:4px;background:var(--s1);width:${Math.max(v,0)}%"></i></td></tr>`).join("")}</table>`}
 function render(){
   const k=$("met").value,mode=$("mode").value,i=+$("mon").value,met=D.metrics[k];
   const vals=zips.filter(inView).map(z=>val(z,k,mode,i)).filter(v=>v!=null);
@@ -91,25 +97,27 @@ function render(){
   const tx=pal.map((c,n)=>n===0?"hasta "+end(cuts[0]):n===pal.length-1?"más de "+end(cuts[n-1]):end(cuts[n-1])+" a "+end(cuts[n]));
   $("leyenda").innerHTML=!vals.length?"<span>Sin datos para esta combinación.</span>":tx.map((t,n)=>`<span><i style="background:${pal[n]}"></i>${t}</span>`).join("")+`<span><i style="background:var(--nodata)"></i>sin dato</span>`;
   $("criterio").innerHTML=`<b>Qué significa:</b> ${DEF[k]}`+(note?`<br><b>Cortes:</b> ${note}`:"");
+  const g=$("grp").value;$("min").disabled=!g;
+  $("filtro").textContent=g?`${zips.filter(inView).length} códigos postales con ${$("min").value}% o más de población: ${GROUPS[g].toLowerCase()}. El resto se ve atenuado en el mapa y no entra en el ranking.`:"";
   table(k,mode,i);detail();barrios()}
 function table(k,mode,i){
   const f=D.metrics[k].fmt,q=$("q").value.trim().toLowerCase();
-  const rows=zips.filter(z=>inView(z)&&(!q||(z+" "+D.zips[z].city).toLowerCase().includes(q))).map(z=>({z,c:D.zips[z].city,j:D.zips[z].county,n:val(z,k,"level",i),v:val(z,k,"yoy",i),m:val(z,k,"mom",i)}));
+  const rows=zips.filter(z=>inView(z)&&(!q||(z+" "+D.zips[z].city).toLowerCase().includes(q))).map(z=>({z,c:D.zips[z].city,j:D.zips[z].county,n:val(z,k,"level",i),v:val(z,k,"yoy",i),m:val(z,k,"mom",i),g:$("grp").value?share(z,$("grp").value):null}));
   rows.sort((a,b)=>{const x=a[sortK],y=b[sortK];if(x==null)return 1;if(y==null)return-1;return(x>y?1:x<y?-1:0)*dir});
-  const H={z:"ZIP",c:"Ciudad",j:"Jurisdicción",n:D.metrics[k].label,v:"1 año",m:"1 mes"};
+  const H={z:"ZIP",c:"Ciudad",j:"Jurisdicción",n:D.metrics[k].label,v:"1 año",m:"1 mes"};if($("grp").value)H.g="% "+GROUPS[$("grp").value].toLowerCase();else if(sortK==="g")sortK="n";
   $("sTab").textContent=D.metrics[k].label+", "+mlab(M[i])+". Toque un encabezado para ordenar. * muestra pequeña o alerta.";
-  $("tab").innerHTML="<thead><tr>"+Object.entries(H).map(([a,h])=>`<th data-k="${a}">${h}${a===sortK?(dir<0?" ↓":" ↑"):""}</th>`).join("")+"</tr></thead><tbody>"+rows.map(r=>`<tr data-z="${r.z}"><td>${r.z}${weak(r.z,i)?" *":""}</td><td>${esc(r.c)}</td><td>${r.j}</td><td>${fmt(r.n,f)}</td><td>${sg(r.v,unit(k))}</td><td>${sg(r.m,unit(k))}</td></tr>`).join("")+"</tbody>"}
+  $("tab").innerHTML="<thead><tr>"+Object.entries(H).map(([a,h])=>`<th data-k="${a}">${h}${a===sortK?(dir<0?" ↓":" ↑"):""}</th>`).join("")+"</tr></thead><tbody>"+rows.map(r=>`<tr data-z="${r.z}"><td>${r.z}${weak(r.z,i)?" *":""}</td><td>${esc(r.c)}</td><td>${r.j}</td><td>${fmt(r.n,f)}</td><td>${sg(r.v,unit(k))}</td><td>${sg(r.m,unit(k))}</td>${$("grp").value?`<td>${r.g.toFixed(1)}%</td>`:""}</tr>`).join("")+"</tbody>"}
 function spark(s,f,n){const v=s.slice(0,n),a=v.filter(x=>x!=null);if(a.length<2)return"<p>Sin serie.</p>";const lo=Math.min(...a),hi=Math.max(...a),W=320,H=110,x=j=>j*W/(v.length-1),y=t=>8+(hi-t)/(hi-lo||1)*(H-28);let d="",pen=false;v.forEach((t,j)=>{if(t==null){pen=false;return}d+=(pen?"L":"M")+x(j)+" "+y(t);pen=true});
   return`<svg viewBox="0 0 ${W} ${H}"><path d="${d}" fill="none" stroke="var(--s1)" stroke-width="2"/><text x="0" y="${H-3}">${mlab(M[0])}</text><text x="${W}" y="${H-3}" text-anchor="end">${mlab(M[n-1])}</text></svg><p>Rango: ${fmt(lo,f)} a ${fmt(hi,f)}</p>`}
 function detail(){
   if(!sel){$("det").innerHTML="<h2>Detalle</h2><p>Toque un código postal en el mapa o en la tabla.</p>";return}
   const i=+$("mon").value,k=$("met").value,z=D.zips[sel];
-  $("det").innerHTML=`<h2>${sel} · ${esc(z.city)}</h2><p>${z.county}, ${mlab(M[i])}${weak(sel,i)?". Muestra pequeña o alerta: leer con cautela.":""}</p><table><tr><th>Variable</th><th>Valor</th><th>1 año</th></tr>${Object.entries(D.metrics).map(([q,m])=>`<tr><td>${m.label.replace(" (Zillow ZHVI)","").replace("Stock: l","L")}</td><td>${fmt(z.s[q][i],m.fmt)}</td><td>${sg(val(sel,q,"yoy",i),unit(q))}</td></tr>`).join("")}</table><h2 style="margin-top:12px">${D.metrics[k].label}</h2>${spark(z.s[k],D.metrics[k].fmt,i+1)}`}
+  $("det").innerHTML=`<h2>${sel} · ${esc(z.city)}</h2><p>${z.county}, ${mlab(M[i])}${weak(sel,i)?". Muestra pequeña o alerta: leer con cautela.":""}</p><table><tr><th>Variable</th><th>Valor</th><th>1 año</th></tr>${Object.entries(D.metrics).map(([q,m])=>`<tr><td>${m.label.replace(" (Zillow ZHVI)","").replace("Stock: l","L")}</td><td>${fmt(z.s[q][i],m.fmt)}</td><td>${sg(val(sel,q,"yoy",i),unit(q))}</td></tr>`).join("")}</table><h2 style="margin-top:12px">${D.metrics[k].label}</h2>${spark(z.s[k],D.metrics[k].fmt,i+1)}${composition(sel)}`}
 function barrios(){
   const q=$("q").value.trim().toLowerCase(),c=$("cty").value,p=(a,b)=>a!=null&&b?(a/b-1)*100:null;
   const rows=B.rows.filter(r=>(!c||r[2]===c)&&(!q||/^\d+$/.test(q)||(r[0]+" "+r[1]).toLowerCase().includes(q))).map(r=>[r[0],r[1],r[2],r[3],p(r[3],r[4]),p(r[3],r[5])]);
   rows.sort((a,b)=>{const x=a[nbK],y=b[nbK];if(x==null)return 1;if(y==null)return-1;return(x>y?1:x<y?-1:0)*nbD});
-  $("sNb").textContent=rows.length+" barrios. Valor típico de Zillow, "+mlab(B.month)+". No tienen listados ni límites en el mapa. No cambian con el selector de mes.";
+  $("sNb").textContent=rows.length+" barrios. Valor típico de Zillow, "+mlab(B.month)+". No tienen listados ni límites en el mapa. No cambian con el selector de mes ni con el filtro del Censo.";
   $("nb").innerHTML="<thead><tr>"+["Barrio","Ciudad","Jurisdicción","Valor","1 año","5 años"].map((h,j)=>`<th data-k="${j}">${h}${j===nbK?(nbD<0?" ↓":" ↑"):""}</th>`).join("")+"</tr></thead><tbody>"+rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${r[2]}</td><td>${fmt(r[3],"usd")}</td><td>${sg(r[4],"%")}</td><td>${sg(r[5],"%")}</td></tr>`).join("")+"</tbody>"}
 function pick(z){sel=z;render()}
 $("tab").addEventListener("click",e=>{const h=e.target.closest("th[data-k]"),r=e.target.closest("tr[data-z]");if(h){const k=h.dataset.k;dir=k===sortK?-dir:-1;sortK=k;render()}else if(r){sel=r.dataset.z;fit([sel]);zoom(4);render();map.scrollIntoView({behavior:"smooth",block:"center"})}});
@@ -121,6 +129,6 @@ $("mon").innerHTML=M.map((m,i)=>opt(i,mlab(m))).reverse().join("");
 $("cty").innerHTML=opt("","Todas")+[...new Set(zips.map(z=>D.zips[z].county))].sort().map(c=>opt(c,c)).join("");
 $("glosario").innerHTML=Object.entries(D.metrics).map(([k,m])=>`<dt>${m.label}</dt><dd>${DEF[k]}</dd>`).join("");
 $("cty").addEventListener("change",()=>{fit(zips.filter(inView));render()});
-for(const id of ["met","mode","mon"])$(id).addEventListener("change",render);
+for(const id of ["met","mode","mon","grp","min"])$(id).addEventListener("change",render);
 $("q").addEventListener("input",()=>{const q=$("q").value.trim();if(D.zips[q]){sel=q;fit([q]);zoom(4)}render()});
 $("met").value="price";fit(zips);$("mode").value="level";render();

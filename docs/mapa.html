@@ -19,8 +19,11 @@ dt{font-weight:600;margin-top:8px}dd{margin:0;color:var(--mut)}#det table td{pad
 <label>Mostrar<select id="mode"><option value="level">Nivel</option><option value="yoy">Cambio en 1 año</option><option value="mom">Cambio en 1 mes</option><option value="y5">Cambio en 5 años</option></select></label>
 <label>Mes<select id="mon"></select></label>
 <label>Jurisdicción<select id="cty"></select></label>
+<label>Composición (Censo)<select id="grp"><option value="">Todas las zonas</option><option value="hisp">Hispanos o latinos</option><option value="white">Blancos no hispanos</option><option value="black">Negros no hispanos</option><option value="asian">Asiáticos no hispanos</option></select></label>
+<label>Peso mínimo<select id="min"><option value="10">10% o más</option><option value="20">20% o más</option><option value="30" selected>30% o más</option><option value="50">50% o más</option><option value="70">70% o más</option></select></label>
 <label>Buscar ZIP o ciudad<input id="q" inputmode="search" placeholder="22201"></label>
 </div>
+<p id="filtro"></p>
 <div class="layout">
 <section class="card"><h2 id="tMap"></h2><div><button id="zin" aria-label="Acercar">+</button> <button id="zout" aria-label="Alejar">−</button> <button id="zall">Ver todo</button></div>
 <svg id="map" role="img" aria-label="Mapa por código postal"></svg><div class="leyenda" id="leyenda"></div><p id="criterio"></p>
@@ -33,6 +36,7 @@ dt{font-weight:600;margin-top:8px}dd{margin:0;color:var(--mut)}#det table td{pad
 <section class="card"><h2>Fuentes y notas</h2>
 <p>Listados por ZIP: <a href="https://www.realtor.com/research/data/">Realtor.com Economic Research</a> (precios de lista, no de cierre). Valor típico por ZIP y barrio: <a href="https://www.zillow.com/research/data/">Zillow Home Value Index</a>.</p>
 <p>Límites: áreas censales de código postal (ZCTA) de 2010, vía <a href="https://github.com/OpenDataDE/State-zip-code-GeoJSON">OpenDataDE</a>. Son aproximaciones a los ZIP actuales, simplificadas para la web. Los límites de condado vienen de la <a href="https://github.com/uscensusbureau/citysdk">Oficina del Censo</a> (1:500k, 2020) y pueden no calzar exactamente con los de ZIP. Inflación: CPI-U sin ajuste estacional (FRED, CPIAUCNS).</p>
+<p>Composición étnica y racial: Oficina del Censo, <a href="https://www.census.gov/programs-surveys/acs">American Community Survey</a> 2020-2024 (5 años), tabla B03002, por área de código postal (ZCTA 2020). "Hispanos o latinos" incluye cualquier raza; los demás grupos son no hispanos. Son estimaciones por muestra, con margen de error. Los límites del mapa son de 2010, así que la correspondencia es aproximada.</p>
 <p><a href="dmv_vivienda.xlsx" download>Descargar Excel con fórmulas</a></p></section>
 </main><div id="tip"></div>
 <script src="data.js"></script><script src="zips.js"></script><script src="barrios.js"></script><script src="mapa.js"></script></body></html>

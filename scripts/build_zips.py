@@ -78,6 +78,24 @@ def county_lines():
             res[name] = [simplify(r) for poly in polys for r in poly]
     return res
 
+ACS_YEAR = 2024  # quinquenio 2020-2024
+ACS = ("https://www2.census.gov/programs-surveys/acs/summary_file/{y}/table-based-SF/data/5YRData/"
+       "acsdt5y{y}-b03002.dat")
+# columnas de la tabla B03002: total, blanco, negro y asiático (no hispanos) e hispano de cualquier raza
+RACE = {"total": "B03002_E001", "white": "B03002_E003", "black": "B03002_E004",
+        "asian": "B03002_E006", "hisp": "B03002_E012"}
+
+def census(zips):
+    out = {}
+    for ch in pd.read_csv(fetch(ACS.format(y=ACS_YEAR)), sep="|", usecols=["GEO_ID", *RACE.values()],
+                          chunksize=100_000, dtype={"GEO_ID": str}):
+        ch = ch[ch["GEO_ID"].str.startswith("860Z200US")]  # 860 = área de código postal (ZCTA)
+        for r in ch.to_dict("records"):
+            z = r["GEO_ID"][-5:]
+            if z in zips and r[RACE["total"]] > 0:
+                out[z] = {k: int(r[c]) for k, c in RACE.items()}
+    return out
+
 def main():
     zz = pd.read_csv(fetch(Z.format("Zip")), dtype={"RegionName": str})
     names = county_names()
@@ -111,7 +129,10 @@ def main():
         s["flag"] = [0 if pd.isna(v) else int(v) for v in sub["quality_flag"]]
         city = zz.at[z, "City"]
         info[z] = {"city": "" if pd.isna(city) else city, "county": COUNTIES[zz.at[z, "fips"]], "s": s}
-    data = {"months": labels, "metrics": {k: {"label": v[1], "fmt": v[2]} for k, v in METRICS.items()},
+    race = census(set(info))
+    for z, v in race.items():
+        info[z]["race"] = v
+    data = {"acs": f"{ACS_YEAR - 4}-{ACS_YEAR}", "months": labels, "metrics": {k: {"label": v[1], "fmt": v[2]} for k, v in METRICS.items()},
             "zips": info, "counties": county_lines(), "shapes": {z: geo[z] for z in geo}}
     with open("docs/zips.js", "w") as f:
         f.write("window.ZIPS=" + json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + ";\n")
@@ -126,6 +147,7 @@ def main():
         f.write("window.BARRIOS=" + json.dumps({"month": mc[-1][:7], "rows": rows}, ensure_ascii=False,
                                                separators=(",", ":"), allow_nan=False) + ";\n")
     excel(info, labels, rows, mc[-1][:7])
+    print("ZIP con datos del Censo:", len(race), "de", len(info))
     print("ZIP:", len(info), "| sin datos o sin límite:", len(wanted) - len(info), "| barrios:", len(rows),
           "|", labels[0], "a", labels[-1])
 
@@ -158,6 +180,20 @@ def excel(info, labels, rows, nmonth):
             ws.cell(i, c).number_format = "$#,##0"
         for c in (7, 8):
             ws.cell(i, c).number_format = "+0.0%;-0.0%"
+    ws = sheet("Censo", ["ZIP", "Ciudad", "Jurisdicción", "Población total", "Hispanos", "Blancos no hisp.",
+                         "Negros no hisp.", "Asiáticos no hisp.", "% hispano", "% blanco", "% negro",
+                         "% asiático", "% otros"], [8, 18, 22, 16, 12, 18, 18, 20, 12, 12, 12, 12, 12])
+    i = 1
+    for z, v in sorted(info.items()):
+        if "race" not in v:
+            continue
+        i += 1; r = v["race"]
+        ws.append([z, v["city"], v["county"], r["total"], r["hisp"], r["white"], r["black"], r["asian"]]
+                  + [f"={c}{i}/$D{i}" for c in "EFGH"] + [f"=1-SUM(I{i}:L{i})"])
+        for c in range(4, 9):
+            ws.cell(i, c).number_format = "#,##0"
+        for c in range(9, 14):
+            ws.cell(i, c).number_format = "0.0%"
     wb.save("docs/dmv_vivienda.xlsx")
 
 if __name__ == "__main__":
