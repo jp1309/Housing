@@ -13,3 +13,5 @@ python scripts/build_data.py   # regenera docs/data.js y docs/dmv_vivienda.xlsx
 - `.github/workflows/actualizar.yml` publica `docs/` en GitHub Pages con cada cambio y actualiza
   los datos los días 12 y 28 (GitHub solo ejecuta el horario desde la rama por defecto).
   Requiere *Settings → Pages → Source: GitHub Actions*.
+
+`python scripts/build_zips.py` (después de `build_data.py`) genera el mapa por ZIP (`docs/mapa.html`) y la tabla de barrios.
