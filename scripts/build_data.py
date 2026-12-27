@@ -1,5 +1,5 @@
 """Descarga datos públicos y genera docs/data.js y docs/dmv_vivienda.xlsx."""
-import io, json, sys, urllib.request
+import io, json, subprocess, sys, urllib.request
 import pandas as pd
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -52,6 +52,16 @@ def mortgage():
     d["rate"] = pd.to_numeric(d["pmms30"], errors="coerce")
     d = d.dropna().query("date >= '2019-01-01'")
     return {"date": d["date"].dt.strftime("%Y-%m-%d").tolist(), "rate": d["rate"].round(2).tolist()}
+
+def cpi():
+    # FRED corta la conexión a urllib; con curl responde.
+    url = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCNS"
+    raw = subprocess.run(["curl", "-sSfL", "--max-time", "120", url], check=True, capture_output=True).stdout
+    d = pd.read_csv(io.BytesIO(raw))
+    d.columns = ["date", "v"]
+    d["v"] = pd.to_numeric(d["v"], errors="coerce")
+    d = d.dropna()[lambda x: x["date"] >= "2013-01-01"]
+    return {m[:7]: round(float(v), 3) for m, v in zip(d["date"], d["v"])}
 
 def zhvi():
     d = pd.read_csv(fetch(ZHVI))
@@ -153,7 +163,8 @@ def main():
     data = {"omitted": omitted, "months": [f"{x // 100}-{x % 100:02d}" for x in months], "geo": geo,
             "metrics": {k: {"label": v[1], "fmt": v[2]} for k, v in METRICS.items()},
             "mortgage": optional("tasa hipotecaria (Freddie Mac)", mortgage),
-            "zhvi": optional("valor de vivienda (Zillow)", zhvi)}
+            "zhvi": optional("valor de vivienda (Zillow)", zhvi),
+            "cpi": optional("inflación (CPI de FRED)", cpi)}
     with open("docs/data.js", "w") as f:
         f.write("window.DMV=" + json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + ";\n")
     build_excel(data, "docs/dmv_vivienda.xlsx")

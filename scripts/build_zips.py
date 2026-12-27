@@ -65,6 +65,19 @@ def shapes(zips):
             out[z] = [r for r in rings if len(r) > 3]
     return out
 
+CENSUS = "https://raw.githubusercontent.com/uscensusbureau/citysdk/master/v2/GeoJSON/500k/2020/county.json"
+
+def county_lines():
+    """Límites de condado de la Oficina del Censo, 1:500k, 2020."""
+    res = {}
+    for f in json.load(fetch(CENSUS))["features"]:
+        p, g = f["properties"], f["geometry"]
+        name = COUNTIES.get(int(p["GEOID"]))
+        if name:
+            polys = g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
+            res[name] = [simplify(r) for poly in polys for r in poly]
+    return res
+
 def main():
     zz = pd.read_csv(fetch(Z.format("Zip")), dtype={"RegionName": str})
     names = county_names()
@@ -99,7 +112,7 @@ def main():
         city = zz.at[z, "City"]
         info[z] = {"city": "" if pd.isna(city) else city, "county": COUNTIES[zz.at[z, "fips"]], "s": s}
     data = {"months": labels, "metrics": {k: {"label": v[1], "fmt": v[2]} for k, v in METRICS.items()},
-            "zips": info, "shapes": {z: geo[z] for z in geo}}
+            "zips": info, "counties": county_lines(), "shapes": {z: geo[z] for z in geo}}
     with open("docs/zips.js", "w") as f:
         f.write("window.ZIPS=" + json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + ";\n")
 

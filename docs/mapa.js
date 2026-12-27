@@ -1,18 +1,25 @@
 const D=window.ZIPS,B=window.BARRIOS,$=id=>document.getElementById(id),M=D.months,zips=Object.keys(D.zips);
 const MES=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"],mlab=m=>MES[+m.slice(5,7)-1]+" "+m.slice(0,4);
-const fmt=(v,f)=>v==null?"s.d.":f==="usd"?"$"+Math.round(v).toLocaleString("en-US"):f==="pct"?(v*100).toFixed(1)+"%":Math.round(v).toLocaleString("en-US");
+const fmt=(v,f)=>v==null?"s.d.":f==="ratio"?v.toFixed(1):f==="usd"?"$"+Math.round(v).toLocaleString("en-US"):f==="pct"?(v*100).toFixed(1)+"%":Math.round(v).toLocaleString("en-US");
 const sg=(v,u)=>v==null?"s.d.":(v>0?"+":"")+v.toFixed(1)+u;
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
 const LAG={yoy:12,mom:1,y5:60},unit=k=>D.metrics[k].fmt==="pct"?" pp":"%";
 function val(z,k,mode,i){const s=D.zips[z].s[k],a=s[i];if(mode==="level")return a;const b=s[i-LAG[mode]];if(a==null||b==null)return null;return D.metrics[k].fmt==="pct"?(a-b)*100:b?(a/b-1)*100:null}
 const weak=(z,i)=>{const s=D.zips[z].s;return s.flag[i]===1||(s.active[i]??0)<20};
+/* indicador derivado: listados activos por cada venta pendiente */
+D.metrics.ratio={label:"Activos por venta pendiente",fmt:"ratio"};
+for(const z of zips){const s=D.zips[z].s;s.ratio=s.active.map((a,i)=>a!=null&&s.pending[i]?a/s.pending[i]:null)}
+const CPI=(window.DMV&&window.DMV.cpi)||null;
+const cpiAt=m=>{if(!CPI)return null;if(CPI[m])return CPI[m];const k=Object.keys(CPI).filter(x=>x<m).sort().pop();return k?CPI[k]:null};
+const inflation=(i,lag)=>{const m=M[i],t=+m.slice(0,4)*12+ +m.slice(5,7)-1-lag,b=Math.floor(t/12)+"-"+String(t%12+1).padStart(2,"0"),x=cpiAt(m),y=cpiAt(b);return x&&y?(x/y-1)*100:null};
 let sel=null,sortK="v",dir=-1,vb,full,nbK=3,nbD=-1;
 
 /* proyección equirectangular ajustada a la latitud */
 const K=Math.cos(38.9*Math.PI/180),P=([x,y])=>[x*K*1000,-y*1000],paths={},boxes={};
 for(const z of zips){let d="",bx=[1e9,1e9,-1e9,-1e9];for(const r of D.shapes[z]){r.forEach((c,j)=>{const[x,y]=P(c);bx=[Math.min(bx[0],x),Math.min(bx[1],y),Math.max(bx[2],x),Math.max(bx[3],y)];d+=(j?"L":"M")+x.toFixed(1)+" "+y.toFixed(1)});d+="Z"}paths[z]=d;boxes[z]=bx}
-const map=$("map");map.innerHTML=zips.map(z=>`<path data-z="${z}" d="${paths[z]}"/>`).join("");
-const els=Object.fromEntries([...map.children].map(e=>[e.dataset.z,e]));
+const map=$("map");const cpath=rings=>rings.map(r=>r.map((c,j)=>{const[x,y]=P(c);return(j?"L":"M")+x.toFixed(1)+" "+y.toFixed(1)}).join("")+"Z").join("");
+map.innerHTML=`<g id="gz">${zips.map(z=>`<path data-z="${z}" d="${paths[z]}"/>`).join("")}</g><g id="gc">${Object.entries(D.counties).map(([n,r])=>`<path class="halo" d="${cpath(r)}"/><path class="county" data-c="${n.replace(/"/g,"")}" d="${cpath(r)}"/>`).join("")}</g>`;
+const els=Object.fromEntries([...$("gz").children].map(e=>[e.dataset.z,e]));
 const setVB=()=>map.setAttribute("viewBox",vb.join(" "));
 function fit(list){const b=list.reduce((a,z)=>[Math.min(a[0],boxes[z][0]),Math.min(a[1],boxes[z][1]),Math.max(a[2],boxes[z][2]),Math.max(a[3],boxes[z][3])],[1e9,1e9,-1e9,-1e9]);const p=(b[2]-b[0])*.03;vb=[b[0]-p,b[1]-p,b[2]-b[0]+2*p,b[3]-b[1]+2*p];setVB()}
 function zoom(f,cx=vb[0]+vb[2]/2,cy=vb[1]+vb[3]/2){vb=[cx-(cx-vb[0])*f,cy-(cy-vb[1])*f,vb[2]*f,vb[3]*f];setVB()}
@@ -28,27 +35,50 @@ addEventListener("pointercancel",e=>ptr.delete(e.pointerId));
 map.addEventListener("wheel",e=>{e.preventDefault();zoom(e.deltaY>0?1.2:1/1.2,...toSvg(e.clientX,e.clientY))},{passive:false});
 function hover(e){const t=$("tip"),z=e.target.dataset?.z;if(!z||e.pointerType!=="mouse"){t.style.display="none";return}
   const k=$("met").value,mode=$("mode").value,i=+$("mon").value,v=val(z,k,mode,i);
-  t.textContent=`${z} ${D.zips[z].city}: ${mode==="level"?fmt(v,D.metrics[k].fmt):sg(v,unit(k))}${weak(z,i)?" *":""}`;t.style.display="block";
+  t.textContent=`${z} ${D.zips[z].city} (${D.zips[z].county}): ${mode==="level"?fmt(v,D.metrics[k].fmt):sg(v,unit(k))}${weak(z,i)?" *":""}`;t.style.display="block";
   t.style.left=Math.min(e.clientX+12,innerWidth-t.offsetWidth-8)+"px";t.style.top=e.clientY+14+"px"}
 map.addEventListener("pointerleave",()=>$("tip").style.display="none");
+
+/* Cortes fijos por variable */
+const P5=["#fde725","#5ec962","#21918c","#3b528b","#440154"],P6=["#fde725","#7ad151","#22a884","#2a6f97","#5b2a86","#c1121f"];
+const D6=["#b2182b","#ef8a62","#fddbc7","#ffd23f","#67a9cf","#2166ac"],D7=["#b2182b","#ef8a62","#fddbc7","#e4e4e4","#c6dcef","#67a9cf","#2166ac"];
+const PRICE=[409400,550000,750000,832750/.8,1249125/.8];
+const MINE="cortes redondos fijados para este tablero; no son un estándar oficial.";
+const LEVELS={
+ price:[PRICE,P6,"$409k es la mediana nacional de venta (NAR, nov 2026); $550k, la mediana de lista del área metro; $1.04M y $1.56M, los precios que con 20% de entrada agotan el límite conforme 2026 (FHFA: $832,750 base y $1,249,125 en zonas caras). $750k es un corte intermedio propio."],
+ ppsf:[[200,300,400,550],P5,MINE],active:[[20,50,100,200],P5,"menos de 20 es muestra pequeña; el resto, "+MINE],
+ new:[[10,25,50,100],P5,MINE],pending:[[10,25,50,100],P5,MINE],
+ dom:[[30,45,60,90],P5,"tramos de 30, 45, 60 y 90 días; "+MINE],cut:[[.10,.15,.20,.25],P5,MINE],
+ sqft:[[1000,1500,2200,3000],P5,"de apartamento pequeño a casa grande; "+MINE],
+ ratio:[[1,2,3,5],P5,"más activos por venta pendiente indica un mercado más holgado. No equivale a meses de inventario, que requiere ventas cerradas; "+MINE]};
+LEVELS.zhvi=LEVELS.price;
+function scheme(k,mode,i){
+  if(mode==="level"){const[c,p,n]=LEVELS[k];return{cuts:c,pal:p,note:n}}
+  if(k==="cut")return{cuts:[-5,-2,-.5,.5,2,5],pal:D7,note:"cambio en puntos porcentuales; hasta ±0.5 se considera estable. "+MINE};
+  const isPrice=["price","zhvi","ppsf"].includes(k);
+  if(isPrice&&mode==="mom")return{cuts:[-5,-2,-.5,.5,2,5],pal:D7,note:"hasta ±0.5% se considera estable en un mes. No está ajustado por estacionalidad."};
+  if(isPrice){const pi=inflation(i,LAG[mode]);
+    if(pi!=null&&pi>0){const c=mode==="yoy"?[-10,-5,0,pi,pi+5]:[-10,0,pi/2,pi,pi+15];
+      return{cuts:c,pal:D6,note:`inflación del periodo (CPI, FRED): ${pi.toFixed(1)}%. Amarillo y los rojos claros u oscuros son caídas en términos reales: el amarillo sube menos que la inflación. Azul es ganancia real.`}}
+    return{cuts:[-10,-5,-1,1,5,10],pal:D7,note:"sin dato de inflación para este periodo."}}
+  if(k==="sqft")return{cuts:[-10,-5,-2,2,5,10],pal:D7,note:"hasta ±2% se considera estable. "+MINE};
+  return{cuts:[-30,-15,-5,5,15,30],pal:D7,note:"hasta ±5% se considera estable; más de 30% es un cambio fuerte. "+MINE}}
 
 const inView=z=>!$("cty").value||D.zips[z].county===$("cty").value;
 function render(){
   const k=$("met").value,mode=$("mode").value,i=+$("mon").value,met=D.metrics[k];
-  const vals=zips.filter(inView).map(z=>val(z,k,mode,i)).filter(v=>v!=null).sort((a,b)=>a-b),q=p=>vals[Math.round((vals.length-1)*p)];
-  const lo=q(.05)??0,hi=q(.95)??1,firm=zips.filter(z=>inView(z)&&!weak(z,i)).map(z=>val(z,k,mode,i)).filter(v=>v!=null).map(Math.abs).sort((a,b)=>a-b),
-    cap=firm[Math.round((firm.length-1)*.95)]||Math.max(Math.abs(lo),Math.abs(hi))||1;
-  const LEVEL=["#fde725","#5ec962","#21918c","#3b528b","#440154"],DIV=["#b2182b","#ef8a62","#fddbc7","#e4e4e4","#c6dcef","#67a9cf","#2166ac"];
-  const cuts=mode==="level"?[.2,.4,.6,.8].map(q):[-.6,-.3,-.08,.08,.3,.6].map(t=>t*cap),pal=mode==="level"?LEVEL:DIV;
+  const vals=zips.filter(inView).map(z=>val(z,k,mode,i)).filter(v=>v!=null);
+  const {cuts,pal,note}=scheme(k,mode,i);
   const color=v=>v==null?"var(--nodata)":pal[cuts.filter(c=>v>c).length];
   for(const z of zips){const e=els[z],v=val(z,k,mode,i);e.style.fill=color(v);e.style.opacity=inView(z)?1:.12;e.classList.toggle("weak",weak(z,i));e.classList.toggle("sel",z===sel)}
-  if(sel)map.appendChild(els[sel]);
+  if(sel)$("gz").appendChild(els[sel]);
   const how={level:"nivel",yoy:"cambio en 1 año",mom:"cambio en 1 mes",y5:"cambio en 5 años"}[mode];
   $("tMap").textContent=met.label+": "+how+", "+mlab(M[i]);
   $("sub").textContent=zips.length+" códigos postales de Washington DC, Maryland y Virginia. Datos hasta "+mlab(M.at(-1))+".";
-  const end=v=>mode==="level"?(met.fmt==="usd"&&v>=1e4?"$"+Math.round(v/1000)+"k":fmt(v,met.fmt)):sg(v,unit(k));
-  const tx=!vals.length?[]:pal.map((c,n)=>n===0?"hasta "+end(cuts[0]):n===pal.length-1?"más de "+end(cuts[n-1]):end(cuts[n-1])+" a "+end(cuts[n]));
+  const end=v=>mode==="level"?(met.fmt==="usd"&&v>=1e4?(v>=1e6?"$"+(v/1e6).toFixed(2)+"M":"$"+Math.round(v/1000)+"k"):met.fmt==="usd"?"$"+v:met.fmt==="pct"?Math.round(v*100)+"%":v.toLocaleString("en-US")):(v>0?"+":"")+(+v.toFixed(1))+unit(k);
+  const tx=pal.map((c,n)=>n===0?"hasta "+end(cuts[0]):n===pal.length-1?"más de "+end(cuts[n-1]):end(cuts[n-1])+" a "+end(cuts[n]));
   $("leyenda").innerHTML=!vals.length?"<span>Sin datos para esta combinación.</span>":tx.map((t,n)=>`<span><i style="background:${pal[n]}"></i>${t}</span>`).join("")+`<span><i style="background:var(--nodata)"></i>sin dato</span>`;
+  $("criterio").textContent="Criterio: "+note;
   table(k,mode,i);detail();barrios()}
 function table(k,mode,i){
   const f=D.metrics[k].fmt,q=$("q").value.trim().toLowerCase();
@@ -80,4 +110,4 @@ $("cty").innerHTML=opt("","Todas")+[...new Set(zips.map(z=>D.zips[z].county))].s
 $("cty").addEventListener("change",()=>{fit(zips.filter(inView));render()});
 for(const id of ["met","mode","mon"])$(id).addEventListener("change",render);
 $("q").addEventListener("input",()=>{const q=$("q").value.trim();if(D.zips[q]){sel=q;fit([q]);zoom(4)}render()});
-fit(zips);$("mode").value="level";render();
+$("met").value="price";fit(zips);$("mode").value="level";render();
