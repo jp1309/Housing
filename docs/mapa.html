@@ -27,10 +27,10 @@ dt{font-weight:600;margin-top:8px}dd{margin:0;color:var(--mut)}#det table td{pad
 <div class="layout">
 <section class="card"><h2 id="tMap"></h2><div><button id="zin" aria-label="Acercar">+</button> <button id="zout" aria-label="Alejar">−</button> <button id="zall">Ver todo</button></div>
 <svg id="map" role="img" aria-label="Mapa por código postal"></svg><div class="leyenda" id="leyenda"></div><p id="criterio"></p>
-<p>Línea negra gruesa: límite de condado o ciudad independiente. Borde punteado: muestra pequeña (menos de 20 listados activos) o alerta de calidad. Toque un área para ver el detalle.</p></section>
+<p>Línea negra gruesa: límite de condado o ciudad independiente. Borde punteado: muestra pequeña (menos de 20 listados activos en alguno de los meses comparados). El asterisco añade la alerta de calidad de Realtor.com. Toque un área para ver el detalle.</p></section>
 <section class="card" id="det"></section>
 </div>
-<section class="card"><h2>Ranking de códigos postales</h2><p id="sTab"></p><div class="scroll" style="max-height:420px;overflow:auto"><table id="tab"></table></div></section>
+<section class="card"><h2>Ranking de códigos postales</h2><label style="display:flex;gap:6px;align-items:center;margin:4px 0"><input type="checkbox" id="hide" checked style="width:auto"> Ocultar muestras pequeñas (menos de 20 listados activos, ahora o hace un año)</label><p id="sTab"></p><div class="scroll" style="max-height:420px;overflow:auto"><table id="tab"></table></div></section>
 <section class="card"><h2>Barrios con nombre</h2><p id="sNb"></p><div class="scroll" style="max-height:460px;overflow:auto"><table id="nb"></table></div></section>
 <section class="card"><h2>Glosario de variables</h2><dl id="glosario"></dl></section>
 <section class="card"><h2>Fuentes y notas</h2>

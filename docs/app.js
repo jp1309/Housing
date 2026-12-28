@@ -6,7 +6,12 @@ const sg=(v,u="%")=>v==null?"s.d.":(v>0?"+":"")+v.toFixed(1)+u;
 const isPct=k=>D.metrics[k].fmt==="pct";
 function chg(g,k,i,lag){const s=D.geo[g][k],a=s[i],b=s[i-lag];if(a==null||b==null||(!isPct(k)&&!b))return null;return isPct(k)?(a-b)*100:(a/b-1)*100}
 const weak=(g,i)=>D.geo[g].flag[i]===1||(D.geo[g].active[i]??0)<50;
-const SHORT={"Precio de lista mediano":"Precio","Precio por pie cuadrado":"$/pie²","Listados activos":"Activos","Listados nuevos":"Nuevos","Ventas pendientes":"Pendientes","Días en el mercado (mediana)":"Días","Listados con rebaja de precio":"Con rebaja"};
+const SHORT={"Precio de lista mediano":"Precio","Precio por pie cuadrado":"$/pie²","Listados activos":"Activos","Listados nuevos":"Nuevos","Ventas pendientes":"Pendientes","Días en el mercado (mediana)":"Días","Listados con rebaja de precio":"Con rebaja","Cuota mensual estimada":"Cuota"};
+/* cuota mensual: 20% de entrada, 30 años, tasa promedio del mes */
+const rateOf=m=>{const r=D.mortgage?D.mortgage.rate.filter((_,j)=>D.mortgage.date[j].slice(0,7)===m):[];return r.length?r.reduce((a,b)=>a+b,0)/r.length:null};
+if(D.mortgage){D.metrics.pay={label:"Cuota mensual estimada",fmt:"usd"};const R=M.map(rateOf);
+  for(const g of names)D.geo[g].pay=D.geo[g].price.map((p,i)=>p==null||R[i]==null?null:p*.8*(R[i]/1200)/(1-(1+R[i]/1200)**-360))}
+const small=(g,i,lag=12)=>(D.geo[g].active[i]??0)<50||(D.geo[g].active[i-lag]??0)<50;
 const esc=s=>s.replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
 const tip=t=>` data-tip="${esc(t)}"`;
 document.addEventListener("mousemove",e=>{const el=e.target.closest("[data-tip]"),t=$("tip");if(!el){t.style.display="none";return}t.textContent=el.dataset.tip;t.style.display="block";t.style.left=Math.min(e.clientX+12,innerWidth-t.offsetWidth-8)+"px";t.style.top=e.clientY+14+"px"});
@@ -27,7 +32,7 @@ function lines(el,labels,sets,k,h=300){
   $(el).innerHTML=svg(w,h,b)}
 
 function rank(k,i){
-  const rows=counties.map(g=>({g,v:chg(g,k,i,12)})).filter(r=>r.v!=null).sort((a,b)=>b.v-a.v),u=isPct(k)?" pp":"%";
+  const rows=counties.filter(g=>!small(g,i)).map(g=>({g,v:chg(g,k,i,12)})).filter(r=>r.v!=null).sort((a,b)=>b.v-a.v),u=isPct(k)?" pp":"%";
   const W=Math.min(520,$("rank").clientWidth||520),rh=23,L=150,R=56,max=Math.max(1,...rows.map(r=>Math.abs(r.v))),neg=rows.some(r=>r.v<0),pos=rows.some(r=>r.v>0);
   const P=W-L-R,zero=neg&&pos?L+40+(P-40)/2:neg?W-R:L, sc=neg&&pos?(P-40)/2/max:P/max*.88;
   let b=`<line x1="${zero}" x2="${zero}" y1="0" y2="${rows.length*rh}" stroke="var(--mut)"/>`;
@@ -36,7 +41,7 @@ function rank(k,i){
   $("rank").innerHTML=svg(W,rows.length*rh+4,b)}
 
 function scatter(i,sel){
-  const pts=names.map(g=>({g,x:chg(g,"active",i,12),y:chg(g,"price",i,12)})).filter(p=>p.x!=null&&p.y!=null);
+  const pts=names.filter(g=>!small(g,i)).map(g=>({g,x:chg(g,"active",i,12),y:chg(g,"price",i,12)})).filter(p=>p.x!=null&&p.y!=null);
   if(!pts.length){$("scat").innerHTML="<p>Sin datos.</p>";return}
   const W=Math.min(520,$("scat").clientWidth||520),H=340,L=46,R=16,T=10,B=34,tx=ticks(Math.min(0,...pts.map(p=>p.x)),Math.max(0,...pts.map(p=>p.x))),ty=ticks(Math.min(0,...pts.map(p=>p.y)),Math.max(0,...pts.map(p=>p.y)));
   const x=v=>L+(v-tx[0])/(tx.at(-1)-tx[0])*(W-L-R),y=v=>T+(ty.at(-1)-v)/(ty.at(-1)-ty[0])*(H-T-B);
@@ -54,15 +59,15 @@ function heat(k,i){
   const all=names.flatMap(g=>idx.map(j=>chg(g,k,j,12))).filter(v=>v!=null).map(Math.abs).sort((a,b)=>a-b);
   const cap=all[Math.floor(all.length*.95)]||1,W=1100,L=170,cw=(W-L-12)/idx.length,rh=22;let b="";
   names.forEach((g,r)=>{b+=`<text x="${L-8}" y="${r*rh+15}" text-anchor="end">${g}</text>`;
-    idx.forEach((j,c)=>{const v=chg(g,k,j,12),p=v==null?0:Math.min(Math.abs(v)/cap,1)*100;
-      b+=`<rect x="${L+c*cw+1}" y="${r*rh+1}" width="${cw-2}" height="${rh-2}" rx="2" fill="${v==null?"transparent":`color-mix(in oklab, var(--${v<0?"neg":"s1"}) ${p}%, var(--mid))`}"${tip(g+", "+mlab(M[j])+": "+sg(v,u)+(weak(g,j)?" *":""))}/>`})});
+    idx.forEach((j,c)=>{const v=small(g,j)?null:chg(g,k,j,12),p=v==null?0:Math.min(Math.abs(v)/cap,1)*100;
+      b+=`<rect x="${L+c*cw+1}" y="${r*rh+1}" width="${cw-2}" height="${rh-2}" rx="2" fill="${v==null?"transparent":`color-mix(in oklab, var(--${v<0?"neg":"s1"}) ${p}%, var(--mid))`}"${tip(g+", "+mlab(M[j])+": "+(small(g,j)?"muestra pequeña":sg(v,u))+(weak(g,j)?" *":""))}/>`})});
   idx.forEach((j,c)=>{if(c%3===(idx.length-1)%3)b+=`<text x="${L+c*cw+cw/2}" y="${names.length*rh+14}" text-anchor="middle">${mlab(M[j])}</text>`});
   b+=`<text x="${W}" y="${names.length*rh+34}" text-anchor="end">Color saturado desde ±${cap.toFixed(0)}${u}</text>`;
   $("heat").innerHTML=svg(W,names.length*rh+38,b)}
 
 function render(){
   const g=$("geo").value,c=$("cmp").value,k=$("met").value,i=+$("mon").value,met=D.metrics[k];
-  $("sub").textContent="Washington DC, Maryland y Virginia. Datos hasta "+mlab(M.at(-1))+". Vista: "+mlab(M[i])+".";
+  $("sub").textContent="Washington DC, Maryland y Virginia. Datos hasta "+mlab(M.at(-1))+". Vista: "+mlab(M[i])+". Actualizado el "+D.generated+"."+(D.stale.length?" Sin actualizar en esta descarga: "+D.stale.join("; ")+".":"");
   $("kpis").innerHTML=Object.entries(D.metrics).map(([q,m])=>{const u=isPct(q)?" pp":"%";return `<div class="card"><small>${m.label}</small><b>${fmt(D.geo[g][q][i],m.fmt)}</b><small>${sg(chg(g,q,i,12),u)} interanual</small><small>${sg(chg(g,q,i,1),u)} mensual</small></div>`}).join("");
   const sets=[{n:g,v:D.geo[g][k].slice(0,i+1),c:"var(--s1)"}];if(c&&c!==g)sets.push({n:c,v:D.geo[c][k].slice(0,i+1),c:"var(--s2)"});
   $("tTrend").textContent=met.label;$("leg").innerHTML=sets.map(s=>`<span><i style="background:${s.c}"></i>${s.n}</span>`).join("");
@@ -80,8 +85,8 @@ function extra(g,i){
     card("Tasa hipotecaria fija a 30 años",`Freddie Mac PMMS, semanal (%). Último dato de la vista: ${D.mortgage.rate[n-1].toFixed(2)}% (${D.mortgage.date[n-1]}).`,"rate");
     draw.push(()=>lines("rate",D.mortgage.date.slice(0,n),[{n:"30 años",v:D.mortgage.rate.slice(0,n),c:"var(--s1)"}],"num",240))}
   else miss.push("tasa hipotecaria (Freddie Mac)");
-  if(D.zhvi){const z=[g,$("cmp").value,"Washington DC"].find(x=>D.zhvi.geo[x]),s=D.zhvi.geo[z],j=D.zhvi.month.indexOf(end),n=j+1;
-    card("Valor típico de la vivienda",`${z}. Índice ZHVI de Zillow, variación interanual: ${j>=12?sg((s[j]/s[j-12]-1)*100):"s.d."}.`,"zh");
+  if(D.zhvi){const z=[g,$("cmp").value,"Washington DC"].find(x=>D.zhvi.geo[x]),s=D.zhvi.geo[z],n=D.zhvi.month.filter(m=>m<=end).length,j=n-1;
+    card("Valor típico de la vivienda",`${z}. Índice ZHVI de Zillow a ${D.zhvi.month[j]}, variación interanual: ${j>=12?sg((s[j]/s[j-12]-1)*100):"s.d."}.`,"zh");
     draw.push(()=>lines("zh",D.zhvi.month.slice(0,n),[{n:z,v:s.slice(0,n),c:"var(--s1)"}],"usd",240))}
   else miss.push("valor típico de vivienda (Zillow ZHVI)");
   draw.forEach(f=>f());

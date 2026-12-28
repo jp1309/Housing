@@ -166,9 +166,13 @@ def excel(info, labels, rows, nmonth):
     for k, (_, label, kind) in METRICS.items():
         ws = sheet("ZIP " + k, ["ZIP", "Ciudad", "Jurisdicción", f"{label} {labels[-1]}",
                                 f"{label} {labels[-13]}", "Var. interanual"], [8, 18, 22, 36, 36, 16])
+        last = len(labels) - 1
+        while last > 12 and all(v["s"][k][last] is None for v in info.values()):
+            last -= 1
+        ws.cell(1, 4).value, ws.cell(1, 5).value = f"{label} {labels[last]}", f"{label} {labels[last - 12]}"
         for i, (z, v) in enumerate(sorted(info.items()), 2):
             f = f'=IFERROR((D{i}-E{i})*100,"")' if kind == "pct" else f'=IFERROR(IF(D{i}="","",D{i}/E{i}-1),"")'
-            ws.append([z, v["city"], v["county"], v["s"][k][-1], v["s"][k][-13], f])
+            ws.append([z, v["city"], v["county"], v["s"][k][last], v["s"][k][last - 12], f])
             for c in (4, 5):
                 ws.cell(i, c).number_format = {"usd": "$#,##0", "int": "#,##0", "pct": "0.0%"}[kind]
             ws.cell(i, 6).number_format = '+0.0" pp";-0.0" pp"' if kind == "pct" else "+0.0%;-0.0%"

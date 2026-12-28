@@ -1,5 +1,6 @@
 """Descarga datos públicos y genera docs/data.js y docs/dmv_vivienda.xlsx."""
-import io, json, subprocess, sys, urllib.request
+import io, json, subprocess, urllib.request
+from datetime import date
 import pandas as pd
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -39,12 +40,21 @@ def series(df, months):
     out["flag"] = [0 if pd.isna(v) else int(v) for v in df["quality_flag"]]
     return out
 
-def optional(name, fn):
+def previous():
+    try:
+        with open("docs/data.js") as f:
+            return json.loads(f.read()[len("window.DMV="):-2])
+    except (OSError, ValueError):
+        return {}
+
+def optional(name, key, fn, old, stale):
     try:
         return fn()
-    except Exception as e:  # la fuente opcional no debe romper el tablero
-        print(f"AVISO: {name} no disponible: {e}", file=sys.stderr)
-        return None
+    except Exception as e:  # se conserva el último dato bueno y se deja constancia
+        print(f"::warning::{name} no disponible, se conserva el dato anterior: {e}")
+        if old.get(key):
+            stale.append(name)
+        return old.get(key)
 
 def mortgage():
     d = pd.read_csv(fetch(PMMS), usecols=["date", "pmms30"])
@@ -85,10 +95,10 @@ def build_excel(data, path):
     res["A1"] = "Mercado de vivienda DMV: variaciones calculadas con fórmulas"
     res["A1"].font = Font(bold=True, size=14)
     res["A2"], res["B2"] = "Mes de análisis", data["months"][-1]
-    res["A3"], res["B3"] = "Mes anterior", data["months"][-2]
-    res["A4"], res["B4"] = "Mismo mes, año anterior", data["months"][-13]
+    res["A3"], res["B3"] = "Mes anterior", '=IF(RIGHT(B2,2)="01",(LEFT(B2,4)-1)&"-12",LEFT(B2,4)&"-"&TEXT(RIGHT(B2,2)-1,"00"))'
+    res["A4"], res["B4"] = "Mismo mes, año anterior", '=(LEFT(B2,4)-1)&RIGHT(B2,3)'
     res["B2"].fill = PatternFill("solid", fgColor="FFF2CC")
-    res["C2"] = "Si cambia B2, cambie también B3 y B4 (formato AAAA-MM)."
+    res["C2"] = "Celda editable (AAAA-MM). B3 y B4 se calculan solas."
     row = 6
     for j, k in enumerate(keys):
         col = chr(ord("C") + j); label, kind = METRICS[k][1], METRICS[k][2]
@@ -140,6 +150,25 @@ def build_excel(data, path):
             ws.cell(i, 6).number_format = "+0.0%;-0.0%"
         for c, w in zip("ABCDEF", (28, 12, 16, 18, 20, 16)):
             ws.column_dimensions[c].width = w
+    if data["mortgage"]:
+        last = data["months"][-1]
+        rates = [r for d, r in zip(data["mortgage"]["date"], data["mortgage"]["rate"]) if d[:7] == last]
+        ws = wb.create_sheet("Cuota", 1)
+        ws["A1"] = "Cuota mensual estimada: capital e interés, 30 años. No incluye impuestos, seguro ni gastos."
+        ws["A1"].font = Font(bold=True)
+        ws["A2"], ws["B2"] = "Entrada (% del precio)", 0.20
+        ws["A3"], ws["B3"] = f"Tasa a 30 años (%), promedio {last}", round(sum(rates) / len(rates), 3) if rates else data["mortgage"]["rate"][-1]
+        ws["B2"].number_format = "0%"; ws["B3"].number_format = "0.00"
+        ws["B2"].fill = ws["B3"].fill = PatternFill("solid", fgColor="FFF2CC")
+        ws.append([]); ws.append(["Zona", f"Precio de lista {last}", "Préstamo", "Cuota mensual"])
+        for c in ws[5]:
+            c.font, c.fill = bold, head
+        for i, (name, s) in enumerate(data["geo"].items(), 6):
+            ws.append([name, s["price"][-1], f"=B{i}*(1-$B$2)", f"=-PMT($B$3/1200,360,C{i})"])
+            for c in "BCD":
+                ws[f"{c}{i}"].number_format = "$#,##0"
+        for c, w in zip("ABCD", (40, 28, 16, 16)):
+            ws.column_dimensions[c].width = w
     wb.save(path)
 
 def main():
@@ -160,11 +189,13 @@ def main():
             geo[name] = s
         else:
             omitted.append(name)
-    data = {"omitted": omitted, "months": [f"{x // 100}-{x % 100:02d}" for x in months], "geo": geo,
+    old, stale = previous(), []
+    data = {"generated": date.today().isoformat(), "omitted": omitted, "months": [f"{x // 100}-{x % 100:02d}" for x in months], "geo": geo,
             "metrics": {k: {"label": v[1], "fmt": v[2]} for k, v in METRICS.items()},
-            "mortgage": optional("tasa hipotecaria (Freddie Mac)", mortgage),
-            "zhvi": optional("valor de vivienda (Zillow)", zhvi),
-            "cpi": optional("inflación (CPI de FRED)", cpi)}
+            "mortgage": optional("tasa hipotecaria (Freddie Mac)", "mortgage", mortgage, old, stale),
+            "zhvi": optional("valor de vivienda (Zillow)", "zhvi", zhvi, old, stale),
+            "cpi": optional("inflación (CPI de FRED)", "cpi", cpi, old, stale)}
+    data["stale"] = stale
     with open("docs/data.js", "w") as f:
         f.write("window.DMV=" + json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + ";\n")
     build_excel(data, "docs/dmv_vivienda.xlsx")
